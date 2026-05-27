@@ -1,3 +1,5 @@
+require("dotenv").config();
+
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
@@ -8,7 +10,7 @@ app.use(cors());
 app.use(express.json());
 
 mongoose
-    .connect("mongodb+srv://20235012:anh1312005@cluster0.mgidcz5.mongodb.net/it4409-db")
+    .connect(process.env.MONGO_URI)
     .then(() => console.log("Connected to MongoDB"))
     .catch((err) => console.error("MongoDB Error:", err));
 
@@ -34,6 +36,12 @@ const UserSchema = new mongoose.Schema({
 });
 
 const User = mongoose.model("User", UserSchema);
+
+app.get("/", (req, res) => {
+    res.json({
+        message: "Backend is running"
+    });
+});
 
 app.get("/api/users", async (req, res) => {
     try {
@@ -73,18 +81,22 @@ app.post("/api/users", async (req, res) => {
         const age = Number.parseInt(req.body.age);
         const email = req.body.email?.trim().toLowerCase();
         const address = req.body.address?.trim();
+
         const existedUser = await User.findOne({ email });
+
         if (existedUser) {
             return res.status(400).json({
                 error: "Email đã tồn tại"
             });
         }
+
         const newUser = await User.create({
             name,
             age,
             email,
             address
         });
+
         res.status(201).json({
             message: "Tạo người dùng thành công",
             data: newUser
@@ -103,39 +115,50 @@ app.put("/api/users/:id", async (req, res) => {
                 error: "ID không hợp lệ"
             });
         }
+
         const updateData = {};
+
         if (req.body.name !== undefined) {
             updateData.name = req.body.name.trim();
         }
+
         if (req.body.age !== undefined) {
             updateData.age = Number.parseInt(req.body.age);
         }
+
         if (req.body.email !== undefined) {
             const email = req.body.email.trim().toLowerCase();
+
             const existedUser = await User.findOne({
                 email,
                 _id: { $ne: id }
             });
+
             if (existedUser) {
                 return res.status(400).json({
                     error: "Email đã tồn tại"
                 });
             }
+
             updateData.email = email;
         }
+
         if (req.body.address !== undefined) {
             updateData.address = req.body.address.trim();
         }
+
         const updatedUser = await User.findByIdAndUpdate(
             id,
             updateData,
             { new: true, runValidators: true }
         );
+
         if (!updatedUser) {
             return res.status(404).json({
                 error: "Không tìm thấy người dùng"
             });
         }
+
         res.json({
             message: "Cập nhật người dùng thành công",
             data: updatedUser
@@ -148,16 +171,31 @@ app.put("/api/users/:id", async (req, res) => {
 app.delete("/api/users/:id", async (req, res) => {
     try {
         const { id } = req.params;
-        const deletedUser = await User.findByIdAndDelete(id);
-        if (!deletedUser) {
-            return res.status(404).json({ error: "Không tìm thấy người dùng" });
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                error: "ID không hợp lệ"
+            });
         }
-        res.json({ message: "Xóa người dùng thành công" });
+
+        const deletedUser = await User.findByIdAndDelete(id);
+
+        if (!deletedUser) {
+            return res.status(404).json({
+                error: "Không tìm thấy người dùng"
+            });
+        }
+
+        res.json({
+            message: "Xóa người dùng thành công"
+        });
     } catch (err) {
         res.status(400).json({ error: err.message });
     }
 });
 
-app.listen(3001, () => {
-    console.log("Server running on http://localhost:3001");
+const PORT = process.env.PORT || 3001;
+
+app.listen(PORT, "0.0.0.0", () => {
+    console.log(`Server running on port ${PORT}`);
 });
